@@ -3,60 +3,103 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>小三科學樂園（Science）</title>
-  <style>
-    :root { --bg:#ecfdf5; --card:#fff; --text:#064e3b; --muted:#6b7280; --primary:#059669; --border:#d1fae5; }
-    * { box-sizing:border-box; }
-    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang HK","Microsoft JhengHei",sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
-    .container { max-width:760px; margin:0 auto; padding:24px 16px 48px; }
-    header { text-align:center; margin-bottom:24px; }
-    header h1 { margin:0 0 6px; font-size:1.8rem; color:#047857; }
-    header p { margin:0; color:var(--muted); font-size:0.95rem; }
-    .tabs { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-bottom:20px; }
-    .tab-btn { border:2px solid var(--border); background:var(--card); padding:8px 16px; border-radius:999px; cursor:pointer; font-size:0.92rem; font-weight:600; }
-    .tab-btn.active { background:var(--primary); color:#fff; border-color:var(--primary); }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:22px; box-shadow:0 4px 16px rgba(5,150,105,0.08); }
-    .meta { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; font-size:0.85rem; color:var(--muted); }
-    .badge { padding:3px 10px; border-radius:999px; font-weight:700; font-size:0.8rem; background:#d1fae5; color:#047857; }
-    .prompt { font-size:1.15rem; font-weight:600; margin-bottom:16px; }
-    .options { display:grid; gap:10px; }
-    .opt-btn { text-align:left; padding:12px 16px; border:2px solid #e5e7eb; border-radius:12px; background:#fff; font-size:1rem; cursor:pointer; }
-    .opt-btn:hover:not(:disabled) { border-color:var(--primary); background:#ecfdf5; }
-    .opt-btn.correct { border-color:#10b981; background:#ecfdf5; color:#065f46; font-weight:700; }
-    .opt-btn.wrong { border-color:#ef4444; background:#fef2f2; color:#991b1b; }
-    .feedback { margin-top:16px; padding:14px; border-radius:12px; background:#f9fafb; border-left:4px solid var(--primary); display:none; }
-    .feedback.show { display:block; }
-    .actions { margin-top:18px; display:flex; justify-content:space-between; align-items:center; }
-    .next-btn { background:var(--primary); color:#fff; border:none; padding:10px 20px; border-radius:10px; font-size:0.95rem; font-weight:600; cursor:pointer; }
-    .next-btn:disabled { opacity:0.4; cursor:not-allowed; }
-  </style>
+  <title>🔬 小三科學樂園 | 科學探索與互動實驗室</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔬</text></svg>" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>🔬 小三科學樂園</h1>
-      <p>緊貼香港教育局《科學教育學習領域課程指引》</p>
-    </header>
-    <div class="tabs">
-      <button class="tab-btn active" data-filter="all">全部題目</button>
-      <button class="tab-btn" data-filter="life">🌱 生命與生活</button>
-      <button class="tab-btn" data-filter="matter">💧 物質與變化</button>
-      <button class="tab-btn" data-filter="earth">🌍 能源與地球</button>
-    </div>
-    <div class="card">
-      <div class="meta">
-        <span id="q-badge" class="badge">科學</span>
-        <span id="q-progress">第 1 / 9 題 ｜ 得分：0</span>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>🔬 小三科學樂園</h1>
+        <p>香港教育局小三科學課程・邊玩邊做實驗探險島</p>
       </div>
-      <div class="prompt" id="q-prompt">載入中...</div>
-      <div class="options" id="q-options"></div>
-      <div class="feedback" id="q-feedback"></div>
-      <div class="actions">
-        <span id="q-topic" style="font-size:0.85rem;color:#6b7280;"></span>
-        <button class="next-btn" id="next-btn" disabled>下一題 →</button>
+      <div class="hud-group">
+        <div class="stat-pill">⭐ <span id="starCount">0</span></div>
+        <div class="stat-pill">🔥 連對 <span id="streakCount">0</span></div>
+        <div class="stat-pill">🏅 <span id="badgeCount">0</span>/5</div>
+        <button class="toggle-btn" id="sfxToggleBtn">🔊 音效：開</button>
       </div>
     </div>
-  </div>
+  </header>
+
+  <nav class="nav-bar" aria-label="主要功能">
+    <button class="nav-btn active" data-view="map">🗺️ 科學探險地圖</button>
+    <button class="nav-btn" data-view="lab">🧪 自由科學實驗室</button>
+    <button class="nav-btn" data-view="badges">🏅 我的徽章牆</button>
+    <button class="nav-btn" data-view="wrong">
+      📕 錯題重溫 <span class="badge-count" id="wrongBadge">0</span>
+    </button>
+  </nav>
+
+  <main class="main-container">
+    <!-- 1. 科學探險地圖 -->
+    <section id="view-map">
+      <div class="map-hero">
+        <h2>🌟 選擇科學島嶼開始實驗冒險！</h2>
+        <p>每個關卡結合「動手互動實驗」＋「圖解科學挑戰」，每關答對 5 題以上即解鎖專屬徽章！</p>
+      </div>
+      <div class="stages-grid" id="stagesGrid"></div>
+    </section>
+
+    <!-- 2. 闖關作答區 -->
+    <section id="view-play" class="hidden">
+      <div class="arena-card" id="arenaCard"></div>
+    </section>
+
+    <!-- 3. 自由科學實驗室 -->
+    <section id="view-lab" class="hidden">
+      <div class="lab-grid">
+        <!-- 實驗室 1：水三態溫度模擬器 -->
+        <div class="lab-card">
+          <h3>🌡️ 水三態溫度模擬器</h3>
+          <p class="lab-desc">
+            拖動溫度滑桿由 -20°C 到 120°C，即時觀察冰塊熔化成液態水、再沸騰變成水蒸氣的狀態同分子變化！
+          </p>
+          <div class="preset-pills">
+            <button class="preset-btn" data-temp="-10">❄️ -10°C 結冰</button>
+            <button class="preset-btn" data-temp="25">💧 25°C 室溫水</button>
+            <button class="preset-btn" data-temp="105">💨 105°C 沸騰水蒸氣</button>
+          </div>
+          <div class="sim-stage" id="labWaterVisual"></div>
+          <div class="slider-control">
+            <div class="slider-header">
+              <span>❄️ -20°C</span>
+              <span class="temp-readout" id="labTempValue">25°C</span>
+              <span>🔥 120°C</span>
+            </div>
+            <input type="range" id="labTempSlider" class="temp-slider" min="-20" max="120" value="25" />
+          </div>
+          <div class="lab-info-box" id="labWaterInfo"></div>
+        </div>
+
+        <!-- 實驗室 2：DIY 簡單電路模擬器 -->
+        <div class="lab-card">
+          <h3>⚡ DIY 簡單電路模擬器</h3>
+          <p class="lab-desc">
+            試下開關電掣，再更換不同測試物料（銅線、鐵匙、膠尺、木棒等），觀察邊啲係「導體」可以令燈泡發亮！
+          </p>
+          <div class="circuit-controls">
+            <button class="btn-secondary" id="labBatteryBtn">🔋 電池：已安裝</button>
+            <button class="btn-secondary" id="labSwitchBtn">🔘 開關：閉合（開）</button>
+          </div>
+          <div class="material-pills" id="labMaterialPills"></div>
+          <div class="sim-stage" id="labCircuitVisual"></div>
+          <div class="lab-info-box" id="labCircuitInfo"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 徽章牆 -->
+    <section id="view-badges" class="hidden">
+      <div class="map-hero">
+        <h2>🏅 我的科學成就徽章牆</h2>
+        <p>完成 5 大科學島嶼，收集晒全部 5 個主題徽章成為「小三科學小博士」！</p>
+      </div>
+      <div class="badges-grid" id="badgesGrid"></div>
+    </section>
+  </main>
+
   <script type="module" src="./app.js"></script>
 </body>
 </html>
