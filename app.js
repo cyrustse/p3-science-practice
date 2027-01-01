@@ -11,23 +11,48 @@ import {
   renderWaterStateSvg,
   renderCircuitSvg
 } from './stages-data.js';
+import { DAILY_BANK } from './daily-bank.js';
 
 const STORAGE = {
   stars: 'p3_sci_stars',
   streak: 'p3_sci_streak',
   badges: 'p3_sci_badges',
   stageScores: 'p3_sci_stage_scores',
-  wrongIds: 'p3_sci_wrong_ids'
+  wrongIds: 'p3_sci_wrong_ids',
+  dailyDates: 'p3_sci_daily_dates',
+  seenIds: 'p3_sci_seen_ids'
 };
+
+const DAILY_COUNT = 30;
+
+function getTodayStr() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
 
 const state = {
   view: 'map',
+  mode: 'stage', // 'stage' | 'daily' | 'wrong'
   stars: Number(localStorage.getItem(STORAGE.stars) || 0),
   streak: Number(localStorage.getItem(STORAGE.streak) || 0),
   badges: JSON.parse(localStorage.getItem(STORAGE.badges) || '[]'),
   stageScores: JSON.parse(localStorage.getItem(STORAGE.stageScores) || '{}'),
   wrongIds: JSON.parse(localStorage.getItem(STORAGE.wrongIds) || '[]'),
-  activeStage: null, // stage object or null (wrong review)
+  dailyDates: JSON.parse(localStorage.getItem(STORAGE.dailyDates) || '[]'),
+  seenIds: JSON.parse(localStorage.getItem(STORAGE.seenIds) || '[]'),
+  activeStage: null, // stage object or null (daily / wrong review)
   list: [],
   idx: 0,
   answered: false,
@@ -53,6 +78,7 @@ const el = {
   viewPlay: document.getElementById('view-play'),
   viewLab: document.getElementById('view-lab'),
   viewBadges: document.getElementById('view-badges'),
+  dailyBanner: document.getElementById('dailyBanner'),
   stagesGrid: document.getElementById('stagesGrid'),
   arenaCard: document.getElementById('arenaCard'),
   badgesGrid: document.getElementById('badgesGrid')
@@ -64,6 +90,8 @@ function saveState() {
   localStorage.setItem(STORAGE.badges, JSON.stringify(state.badges));
   localStorage.setItem(STORAGE.stageScores, JSON.stringify(state.stageScores));
   localStorage.setItem(STORAGE.wrongIds, JSON.stringify(state.wrongIds));
+  localStorage.setItem(STORAGE.dailyDates, JSON.stringify(state.dailyDates));
+  localStorage.setItem(STORAGE.seenIds, JSON.stringify(state.seenIds));
   renderHUD();
 }
 
@@ -81,16 +109,51 @@ function switchView(view) {
   });
 
   el.viewMap.classList.toggle('hidden', view !== 'map');
-  el.viewPlay.classList.toggle('hidden', view !== 'play');
+  el.viewPlay.classList.toggle('hidden', view !== 'play' && view !== 'daily' && view !== 'wrong');
   el.viewLab.classList.toggle('hidden', view !== 'lab');
   el.viewBadges.classList.toggle('hidden', view !== 'badges');
 
   if (view === 'map') renderMap();
+  if (view === 'daily') startDailyChallenge();
   if (view === 'badges') renderBadges();
   if (view === 'wrong') startWrongReview();
 }
 
+function renderDailyBanner() {
+  if (!el.dailyBanner) return;
+  const today = getTodayStr();
+  const checkedToday = state.dailyDates.includes(today);
+  const totalDays = state.dailyDates.length;
+  const seenCount = state.seenIds.filter((id) => DAILY_BANK.some((q) => q.id === id)).length;
+  const totalBank = CHALLENGES.length + DAILY_BANK.length;
+
+  el.dailyBanner.innerHTML = `
+    <div class="daily-banner-card">
+      <div class="daily-banner-info">
+        <div class="daily-banner-title">📅 每日 30 題科學挑戰（共 ${totalBank} 題大題庫）</div>
+        <div class="daily-banner-desc">
+          智能優先重溫錯題＋每日不重複新題（150 題每日題庫可連刷 5 天不重複），完成即打卡！
+        </div>
+        <div class="daily-status-row">
+          <span class="daily-pill ${checkedToday ? 'checked' : 'pending'}">
+            ${checkedToday ? '✅ 今日已打卡' : '📅 今日未打卡'}
+          </span>
+          <span class="daily-pill streak">🔥 累積打卡 ${totalDays} 天</span>
+          <span class="daily-pill">📚 每日題庫進度 ${seenCount} / ${DAILY_BANK.length} 題</span>
+        </div>
+      </div>
+      <button class="daily-cta-btn" id="startDailyBannerBtn">📅 開始今日 30 題挑戰 →</button>
+    </div>
+  `;
+
+  document.getElementById('startDailyBannerBtn').addEventListener('click', () => {
+    switchView('daily');
+  });
+}
+
 function renderMap() {
+  renderDailyBanner();
+
   el.stagesGrid.innerHTML = STAGES.map((st) => {
     const best = state.stageScores[st.id] || 0;
     const total = CHALLENGES.filter((c) => c.stageId === st.id).length;
@@ -137,6 +200,7 @@ function renderBadges() {
 }
 
 function startStage(stageId) {
+  state.mode = 'stage';
   state.activeStage = STAGES.find((s) => s.id === stageId);
   state.list = CHALLENGES.filter((c) => c.stageId === stageId);
   state.idx = 0;
@@ -149,9 +213,46 @@ function startStage(stageId) {
   renderChallenge();
 }
 
-function startWrongReview() {
+function startDailyChallenge() {
+  state.mode = 'daily';
   state.activeStage = null;
-  state.list = CHALLENGES.filter((c) => state.wrongIds.includes(c.id));
+
+  // 1. Prioritize wrong IDs in DAILY_BANK
+  const wrongPool = shuffleArray(DAILY_BANK.filter((q) => state.wrongIds.includes(q.id)));
+  const wrongIdSet = new Set(wrongPool.map((q) => q.id));
+
+  // 2. Prioritize unseen IDs in DAILY_BANK (auto-reset cycle when all 150 seen)
+  let unseenPool = DAILY_BANK.filter((q) => !wrongIdSet.has(q.id) && !state.seenIds.includes(q.id));
+  if (unseenPool.length === 0) {
+    state.seenIds = [];
+    saveState();
+    unseenPool = DAILY_BANK.filter((q) => !wrongIdSet.has(q.id));
+  }
+  unseenPool = shuffleArray(unseenPool);
+
+  // 3. Fallback to already-seen items if wrong + unseen < 30
+  const picked = [...wrongPool, ...unseenPool].slice(0, DAILY_COUNT);
+  if (picked.length < DAILY_COUNT) {
+    const pickedIds = new Set(picked.map((q) => q.id));
+    const restPool = shuffleArray(DAILY_BANK.filter((q) => !pickedIds.has(q.id)));
+    picked.push(...restPool.slice(0, DAILY_COUNT - picked.length));
+  }
+
+  state.list = shuffleArray(picked);
+  state.idx = 0;
+  state.sessionCorrect = 0;
+  el.viewMap.classList.add('hidden');
+  el.viewLab.classList.add('hidden');
+  el.viewBadges.classList.add('hidden');
+  el.viewPlay.classList.remove('hidden');
+  renderChallenge();
+}
+
+function startWrongReview() {
+  state.mode = 'wrong';
+  state.activeStage = null;
+  const allQuestions = [...CHALLENGES, ...DAILY_BANK];
+  state.list = allQuestions.filter((c) => state.wrongIds.includes(c.id));
   state.idx = 0;
   state.sessionCorrect = 0;
   el.viewMap.classList.add('hidden');
@@ -164,7 +265,7 @@ function startWrongReview() {
       <div style="text-align:center;padding:30px 10px;">
         <div style="font-size:3.2rem">🎉</div>
         <h2 style="margin:10px 0">錯題本暫時清空！</h2>
-        <p style="color:#475569;margin-bottom:18px;">表現非常好，快去其他科學島嶼繼續做實驗啦！</p>
+        <p style="color:#475569;margin-bottom:18px;">表現非常好，快去其他科學島嶼或每日 30 題繼續挑戰啦！</p>
         <button class="btn-primary" id="emptyBackBtn">返回探險地圖</button>
       </div>
     `;
@@ -202,7 +303,22 @@ function renderChallenge() {
   resetPerChallengeState(c);
   const total = state.list.length;
   const pct = Math.round((state.idx / total) * 100);
-  const stageLabel = state.activeStage ? `${state.activeStage.icon} ${state.activeStage.title}` : '📕 錯題重溫';
+  const stageLabel =
+    state.mode === 'daily'
+      ? '📅 每日 30 題挑戰'
+      : state.activeStage
+        ? `${state.activeStage.icon} ${state.activeStage.title}`
+        : '📕 錯題重溫';
+  const unitLabel = state.mode === 'stage' ? '關' : '題';
+  const nextLabel =
+    state.idx + 1 < total
+      ? state.mode === 'stage'
+        ? '下一關 →'
+        : '下一題 →'
+      : state.mode === 'daily'
+        ? '完成今日打卡 🏆'
+        : '查看過關獎勵 🏆';
+  const submitLabel = state.mode === 'daily' ? '提交答案 ✨' : '檢查實驗結果 ✨';
 
   let interactiveHtml = '';
   if (c.type === 'choice') {
@@ -332,7 +448,7 @@ function renderChallenge() {
     <div class="arena-top">
       <button class="back-btn" id="backMapBtn">← 返回地圖</button>
       <span style="font-weight:900;color:#047857">${stageLabel} ・ ${c.topic}</span>
-      <span style="font-weight:800;color:#475569">第 ${state.idx + 1} / ${total} 關</span>
+      <span style="font-weight:800;color:#475569">第 ${state.idx + 1} / ${total} ${unitLabel}</span>
     </div>
     <div class="progress-track">
       <div class="progress-fill" style="width:${pct}%"></div>
@@ -346,10 +462,8 @@ function renderChallenge() {
     ${interactiveHtml}
 
     <div class="action-row">
-      <button class="btn-primary" id="submitBtn">檢查實驗結果 ✨</button>
-      <button class="btn-primary hidden" id="nextBtn">
-        ${state.idx + 1 < total ? '下一關 →' : '查看過關獎勵 🏆'}
-      </button>
+      <button class="btn-primary" id="submitBtn">${submitLabel}</button>
+      <button class="btn-primary hidden" id="nextBtn">${nextLabel}</button>
     </div>
 
     <div id="feedbackBox" class="feedback-box hidden"></div>
@@ -544,6 +658,9 @@ function handleSubmit(c) {
   }
 
   state.answered = true;
+  if (DAILY_BANK.some((q) => q.id === c.id) && !state.seenIds.includes(c.id)) {
+    state.seenIds.push(c.id);
+  }
   if (isCorrect) {
     state.sessionCorrect += 1;
     state.stars += 1;
@@ -562,9 +679,12 @@ function handleSubmit(c) {
   const fb = document.getElementById('feedbackBox');
   fb.classList.remove('hidden', 'ok', 'no');
   fb.classList.add(isCorrect ? 'ok' : 'no');
+  const okText =
+    state.mode === 'daily' ? '🎉 答對了！獲得 1 粒星！' : '🎉 實驗成功！過關加 1 粒星！';
+  const noText = '💡 差少少呀！唔緊要，睇下科學原理再加油！';
   fb.innerHTML = `
     <div style="font-size:1.1rem;margin-bottom:6px;">
-      ${isCorrect ? '🎉 實驗成功！過關加 1 粒星！' : '💡 差少少呀！唔緊要，睇下科學原理再加油！'}
+      ${isCorrect ? okText : noText}
     </div>
     <div>${c.explanation}</div>
   `;
@@ -576,7 +696,57 @@ function handleSubmit(c) {
 function renderStageComplete() {
   const total = state.list.length;
   const ok = state.sessionCorrect;
+  const pct = total > 0 ? Math.round((ok / total) * 100) : 0;
   let newBadgeMsg = '';
+
+  if (state.mode === 'daily') {
+    const today = getTodayStr();
+    if (!state.dailyDates.includes(today)) {
+      state.dailyDates.push(today);
+    }
+    saveState();
+    playSfx('win');
+
+    const totalDays = state.dailyDates.length;
+    const seenCount = state.seenIds.filter((id) => DAILY_BANK.some((q) => q.id === id)).length;
+    const cheerMsg =
+      pct >= 90
+        ? '太厲害喇！你簡直係小三科學小天才！繼續保持每日打卡！'
+        : pct >= 70
+          ? '表現非常出色！睇多幾次錯題解說就可以衝滿分！'
+          : '完成 30 題好有毅力！快去「錯題重溫」鞏固一下科學概念啦！';
+
+    el.arenaCard.innerHTML = `
+      <div style="text-align:center;padding:24px 10px;">
+        <div style="font-size:3.6rem">${pct >= 80 ? '🏆' : '🎉'}</div>
+        <h2 style="font-size:1.65rem;margin:8px 0;color:#065f46;">📅 每日 30 題打卡成功！</h2>
+        <div style="font-size:2.6rem;font-weight:900;color:#059669;margin:8px 0;">
+          ${ok} / ${total} <span style="font-size:1.2rem;color:#0284c7;">(${pct}%)</span>
+        </div>
+        <div class="daily-checkin-badges">
+          <span class="daily-pill checked">✅ 今日已打卡（${today}）</span>
+          <span class="daily-pill streak">🔥 累積打卡 ${totalDays} 天</span>
+          <span class="daily-pill">📚 題庫進度 ${seenCount} / ${DAILY_BANK.length} 題</span>
+        </div>
+        <p style="color:#475569;margin-bottom:20px;font-weight:700;">${cheerMsg}</p>
+        <div class="action-row">
+          <button class="btn-primary" id="doneMapBtn">🗺️ 返回探險地圖</button>
+          <button class="btn-secondary" id="replayDailyBtn">📅 再挑戰 30 題</button>
+          ${
+            state.wrongIds.length > 0
+              ? `<button class="btn-secondary" id="goWrongBtn">📕 重溫錯題 (${state.wrongIds.length})</button>`
+              : ''
+          }
+        </div>
+      </div>
+    `;
+
+    document.getElementById('doneMapBtn').addEventListener('click', () => switchView('map'));
+    document.getElementById('replayDailyBtn').addEventListener('click', () => startDailyChallenge());
+    const wrongBtn = document.getElementById('goWrongBtn');
+    if (wrongBtn) wrongBtn.addEventListener('click', () => switchView('wrong'));
+    return;
+  }
 
   if (state.activeStage) {
     const prev = state.stageScores[state.activeStage.id] || 0;
