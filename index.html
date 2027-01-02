@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-HK">
+<html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,25 +11,30 @@
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
-        <h1>🔬 小三科學樂園</h1>
-        <p>香港教育局小三科學課程・邊玩邊做實驗探險島</p>
+        <h1 id="brandTitle">🔬 小三科學樂園</h1>
+        <p id="brandSub">香港教育局小三科學課程・邊玩邊做實驗探險島</p>
       </div>
       <div class="hud-group">
-        <div class="stat-pill">⭐ <span id="starCount">0</span></div>
-        <div class="stat-pill">🔥 連對 <span id="streakCount">0</span></div>
-        <div class="stat-pill">🏅 <span id="badgeCount">0</span>/5</div>
-        <button class="toggle-btn" id="sfxToggleBtn">🔊 音效：開</button>
+        <div class="stat-pill" id="starPill" title="累積星星">⭐ <span id="starCount">0</span></div>
+        <div class="stat-pill" id="streakPill" title="連續答對">🔥 <span id="streakLabel">連對</span> <span id="streakCount">0</span></div>
+        <div class="stat-pill" id="badgePill" title="已解鎖徽章">🏅 <span id="badgeCount">0</span>/5</div>
+        <button class="toggle-btn" id="sfxToggleBtn" type="button">🔊 音效：開</button>
+        <div class="lang-toggle" id="langToggle" role="group" aria-label="Language switch">
+          <button class="lang-opt active" data-lang="zh" type="button">繁中</button>
+          <span class="lang-sep" aria-hidden="true">|</span>
+          <button class="lang-opt" data-lang="en" type="button">EN</button>
+        </div>
       </div>
     </div>
   </header>
 
-  <nav class="nav-bar" aria-label="主要功能">
-    <button class="nav-btn active" data-view="map">🗺️ 科學探險地圖</button>
-    <button class="nav-btn" data-view="daily">📅 每日 30 題</button>
-    <button class="nav-btn" data-view="lab">🧪 自由科學實驗室</button>
-    <button class="nav-btn" data-view="badges">🏅 我的徽章牆</button>
-    <button class="nav-btn" data-view="wrong">
-      📕 錯題重溫 <span class="badge-count" id="wrongBadge">0</span>
+  <nav class="nav-bar" id="mainNav" aria-label="主要功能">
+    <button class="nav-btn active" data-view="map" id="navMapBtn">🗺️ 科學探險地圖</button>
+    <button class="nav-btn" data-view="daily" id="navDailyBtn">📅 每日 30 題</button>
+    <button class="nav-btn" data-view="lab" id="navLabBtn">🧪 自由科學實驗室</button>
+    <button class="nav-btn" data-view="badges" id="navBadgesBtn">🏅 我的徽章牆</button>
+    <button class="nav-btn" data-view="wrong" id="navWrongBtn">
+      <span id="navWrongText">📕 錯題重溫</span> <span class="badge-count" id="wrongBadge">0</span>
     </button>
   </nav>
 
@@ -37,8 +42,8 @@
     <!-- 1. 科學探險地圖 -->
     <section id="view-map">
       <div class="map-hero">
-        <h2>🌟 選擇科學島嶼開始實驗冒險！</h2>
-        <p>每個關卡結合「動手互動實驗」＋「圖解科學挑戰」，每關答對 5 題以上即解鎖專屬徽章！</p>
+        <h2 id="mapHeroTitle">🌟 選擇科學島嶼開始實驗冒險！</h2>
+        <p id="mapHeroDesc">每個關卡結合「動手互動實驗」＋「圖解科學挑戰」，每關答對 5 題以上即解鎖專屬徽章！</p>
       </div>
       <div id="dailyBanner"></div>
       <div class="stages-grid" id="stagesGrid"></div>
@@ -54,14 +59,14 @@
       <div class="lab-grid">
         <!-- 實驗室 1：水三態溫度模擬器 -->
         <div class="lab-card">
-          <h3>🌡️ 水三態溫度模擬器</h3>
-          <p class="lab-desc">
+          <h3 id="labWaterTitle">🌡️ 水三態溫度模擬器</h3>
+          <p class="lab-desc" id="labWaterDesc">
             拖動溫度滑桿由 -20°C 到 120°C，即時觀察冰塊熔化成液態水、再沸騰變成水蒸氣的狀態同分子變化！
           </p>
           <div class="preset-pills">
-            <button class="preset-btn" data-temp="-10">❄️ -10°C 結冰</button>
-            <button class="preset-btn" data-temp="25">💧 25°C 室溫水</button>
-            <button class="preset-btn" data-temp="105">💨 105°C 沸騰水蒸氣</button>
+            <button class="preset-btn" data-temp="-10" id="labPresetIce">❄️ -10°C 結冰</button>
+            <button class="preset-btn" data-temp="25" id="labPresetRoom">💧 25°C 室溫水</button>
+            <button class="preset-btn" data-temp="105" id="labPresetSteam">💨 105°C 沸騰水蒸氣</button>
           </div>
           <div class="sim-stage" id="labWaterVisual"></div>
           <div class="slider-control">
@@ -77,8 +82,8 @@
 
         <!-- 實驗室 2：DIY 簡單電路模擬器 -->
         <div class="lab-card">
-          <h3>⚡ DIY 簡單電路模擬器</h3>
-          <p class="lab-desc">
+          <h3 id="labCircuitTitle">⚡ DIY 簡單電路模擬器</h3>
+          <p class="lab-desc" id="labCircuitDesc">
             試下開關電掣，再更換不同測試物料（銅線、鐵匙、膠尺、木棒等），觀察邊啲係「導體」可以令燈泡發亮！
           </p>
           <div class="circuit-controls">
@@ -95,8 +100,8 @@
     <!-- 4. 徽章牆 -->
     <section id="view-badges" class="hidden">
       <div class="map-hero">
-        <h2>🏅 我的科學成就徽章牆</h2>
-        <p>完成 5 大科學島嶼，收集晒全部 5 個主題徽章成為「小三科學小博士」！</p>
+        <h2 id="badgesHeroTitle">🏅 我的科學成就徽章牆</h2>
+        <p id="badgesHeroDesc">完成 5 大科學島嶼，收集晒全部 5 個主題徽章成為「小三科學小博士」！</p>
       </div>
       <div class="badges-grid" id="badgesGrid"></div>
     </section>
